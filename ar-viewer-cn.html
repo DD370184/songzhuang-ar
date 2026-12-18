@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>松庄村织美术馆 · AR 模型</title>
+<script type="module" src="https://cdn.jsdelivr.net/gh/DD370184/songzhuang-ar@main/model-viewer.min.js"></script>
+<style>
+  body { margin:0; font-family: sans-serif; background:#f5f1ec; color:#3a2c26; }
+  .warn { background:#7a2f1e; color:#fff; text-align:center; padding:10px 8px; font-size:15px; font-weight:700; }
+  h1 { text-align:center; font-size:21px; margin:16px 8px 4px; color:#7a2f1e; }
+  .sub { text-align:center; font-size:13px; color:#8a7466; margin:0 8px 8px; }
+  model-viewer { width:100%; height:62vh; background:#efe9e2; }
+  .views { display:flex; gap:8px; justify-content:center; padding:10px 8px 2px; flex-wrap:wrap; }
+  .views button { border:1.5px solid #7a2f1e; background:#fff; color:#7a2f1e; font-size:15px;
+                  padding:8px 16px; border-radius:999px; font-weight:700; }
+  .views button.on { background:#7a2f1e; color:#fff; }
+  .tips { padding:10px 16px 26px; font-size:14px; line-height:1.75; }
+  #arbtn { position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
+           background:#7a2f1e; color:#fff; border:none; font-size:16px; font-weight:700;
+           padding:12px 26px; border-radius:999px; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+<div class="warn">⚠ 请用手机自带浏览器打开本页（微信内打开无法使用 AR）</div>
+<h1>松庄村织美术馆 · AR 模型</h1>
+<p class="sub">按团队实体模型 1:1 复刻 · 鲜红芯 + 白格栅斜顶 · 弧形溪流 · 白墙黑顶民居</p>
+<div class="views">
+  <button data-v="full" class="on">全景</button>
+  <button data-v="top">俯视</button>
+  <button data-v="human">人视角</button>
+  <button data-v="front">正面</button>
+</div>
+<model-viewer id="mv" src="https://cdn.jsdelivr.net/gh/DD370184/songzhuang-ar@main/zmuseum.glb" ios-src="https://cdn.jsdelivr.net/gh/DD370184/songzhuang-ar@main/zmuseum.usdz" ar ar-modes="webxr scene-viewer quick-look"
+  camera-controls auto-rotate auto-rotate-delay="4000" shadow-intensity="0.6"
+  camera-orbit="38deg 58deg 2.4m" camera-target="0.05m 0.17m -0.09m"
+  min-camera-orbit="auto auto 0.5m" max-camera-orbit="auto auto 6m">
+  <button id="arbtn" slot="ar-button">📷 在现实中查看（AR）</button>
+</model-viewer>
+<div class="tips">
+  <b>操作说明：</b><br>
+  · 点上方按钮切换视角：全景 / 俯视 / 人视角 / 正面；也可以单指拖动旋转、双指缩放；<br>
+  · 点红色按钮进入 <b>AR 模式</b>，把手机对准桌面或地面，模型就会出现在现实空间里，可走动环绕观看，双指可缩放大小；<br>
+  · 安卓手机请用 Chrome 浏览器，苹果手机请用 Safari 浏览器。
+</div>
+<script>
+  var mv = document.getElementById('mv');
+  var VIEWS = {
+    full:  { orbit: '38deg 58deg 2.4m',  target: '0.05m 0.17m -0.09m' },
+    top:   { orbit: '0deg 6deg 2.7m',    target: '0.05m 0.05m -0.09m' },
+    human: { orbit: '28deg 87deg 1.15m', target: '0.05m 0.13m -0.09m' },
+    front: { orbit: '0deg 80deg 1.9m',   target: '0.05m 0.16m -0.09m' }
+  };
+  document.querySelectorAll('.views button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = VIEWS[b.dataset.v];
+      mv.setAttribute('camera-orbit', v.orbit);
+      mv.setAttribute('camera-target', v.target);
+      document.querySelectorAll('.views button').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+    });
+  });
+</script>
+</body>
+</html>
