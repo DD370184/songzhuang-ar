@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>织美术馆 · 3D打卡之旅</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#1a1512; font-family:"PingFang SC","Microsoft YaHei",sans-serif; }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; }
+  /* 顶部状态栏 */
+  #hud { position:fixed; top:0; left:0; right:0; padding:10px 12px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; z-index:10; }
+  #title { background:rgba(20,14,10,.78); color:#f5e9d5; border:1px solid #a33b2e; border-radius:10px; padding:8px 12px; }
+  #title b { font-size:16px; letter-spacing:1px; }
+  #title span { display:block; font-size:11px; color:#d8b98a; margin-top:2px; }
+  #progress { background:rgba(20,14,10,.78); color:#ffd98a; border:1px solid #a33b2e; border-radius:10px; padding:8px 12px; font-size:14px; font-weight:700; text-align:center; min-width:86px; }
+  #progress small { display:block; font-size:10px; color:#d8b98a; font-weight:400; }
+  /* 节点清单 */
+  #list { position:fixed; top:86px; left:12px; z-index:10; background:rgba(20,14,10,.66); border-radius:10px; padding:8px 10px; color:#e8dcc4; font-size:12px; line-height:1.9; pointer-events:none; max-width:44vw; }
+  #list .done { color:#8fd18b; text-decoration:line-through; }
+  #list .next { color:#ffd98a; font-weight:700; }
+  /* 打卡按钮 */
+  #checkin { position:fixed; left:50%; bottom:118px; transform:translateX(-50%); z-index:20; background:#a33b2e; color:#fff; border:2px solid #ffd98a; border-radius:999px; padding:12px 26px; font-size:16px; font-weight:700; letter-spacing:1px; white-space:nowrap; display:none; box-shadow:0 6px 22px rgba(0,0,0,.5); }
+  #checkin:active { background:#c04a38; }
+  #hint { position:fixed; left:50%; bottom:86px; transform:translateX(-50%); z-index:9; color:#f5e9d5; background:rgba(20,14,10,.6); padding:5px 14px; border-radius:999px; font-size:12px; white-space:nowrap; pointer-events:none; }
+  /* 摇杆 */
+  #joy { position:fixed; left:22px; bottom:22px; width:118px; height:118px; border-radius:50%; background:rgba(255,255,255,.10); border:1.5px solid rgba(255,217,138,.55); z-index:15; touch-action:none; }
+  #joyKnob { position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%; background:rgba(255,217,138,.85); transform:translate(-50%,-50%); }
+  #camTip { position:fixed; right:16px; bottom:30px; z-index:9; color:#d8b98a; font-size:11px; background:rgba(20,14,10,.55); padding:5px 10px; border-radius:8px; pointer-events:none; }
+  /* 打卡卡片 */
+  #card { position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center; background:rgba(10,6,4,.55); }
+  #cardInner { width:min(84vw,340px); background:#fdf6e3; border:3px solid #a33b2e; border-radius:14px; padding:20px 18px 16px; text-align:center; box-shadow:0 14px 44px rgba(0,0,0,.55); }
+  #cardStamp { display:inline-block; border:2.5px solid #a33b2e; color:#a33b2e; border-radius:8px; padding:3px 12px; font-weight:900; letter-spacing:3px; transform:rotate(-6deg); font-size:15px; margin-bottom:10px; }
+  #cardName { font-size:20px; font-weight:900; color:#2b1c12; margin-bottom:8px; }
+  #cardDesc { font-size:13.5px; line-height:1.75; color:#5a4632; text-align:left; }
+  #cardBtn { margin-top:14px; background:#a33b2e; color:#fff; border:none; border-radius:999px; padding:10px 30px; font-size:15px; font-weight:700; }
+  /* 加载页 */
+  #loading { position:fixed; inset:0; z-index:50; background:#1a1512; color:#f5e9d5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; }
+  #loading b { font-size:19px; letter-spacing:2px; }
+  #loadBarWrap { width:min(70vw,300px); height:8px; background:#3a2c20; border-radius:99px; overflow:hidden; }
+  #loadBar { height:100%; width:0%; background:#c0452f; transition:width .2s; }
+  #loadTip { font-size:12px; color:#d8b98a; }
+  /* 完成页 */
+  #finish { position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center; background:rgba(10,6,4,.62); }
+  #finishInner { width:min(86vw,350px); background:#fdf6e3; border:3px solid #a33b2e; border-radius:14px; padding:24px 20px; text-align:center; }
+  #finishInner h2 { color:#a33b2e; font-size:22px; letter-spacing:2px; margin-bottom:8px; }
+  #finishInner p { color:#5a4632; font-size:14px; line-height:1.8; }
+  #againBtn { margin-top:14px; background:#a33b2e; color:#fff; border:none; border-radius:999px; padding:10px 28px; font-size:15px; font-weight:700; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="loading">
+  <b>织美术馆 · 3D打卡之旅</b>
+  <div id="loadBarWrap"><div id="loadBar"></div></div>
+  <div id="loadTip">正在加载模型…（约5MB，请稍候）</div>
+</div>
+
+<div id="hud">
+  <div id="title"><b>织美术馆</b><span>3D 打卡之旅 · 松庄村</span></div>
+  <div id="progress">0 / 8<small>已打卡节点</small></div>
+</div>
+<div id="list"></div>
+<div id="hint">跟着金色光柱走，到节点旁点「打卡」</div>
+<button id="checkin">📍 打卡</button>
+<div id="joy"><div id="joyKnob"></div></div>
+<div id="camTip">拖动屏幕右侧转动视角</div>
+
+<div id="card"><div id="cardInner">
+  <div id="cardStamp">已打卡 ✓</div>
+  <div id="cardName"></div>
+  <div id="cardDesc"></div>
+  <button id="cardBtn">继续参观</button>
+</div></div>
+
+<div id="finish"><div id="finishInner">
+  <h2>🎉 全部打卡完成</h2>
+  <p id="finishText"></p>
+  <button id="againBtn">再逛一圈</button>
+</div></div>
+
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script>
+// ============ 节点数据（坐标=模型原始建模坐标 x东 y北，运行时换算） ============
+const NODES = [
+  { id:0, name:"主楼 · 红芯格栅罩", x:1.7,  y:-2.6, desc:"美术馆主体：正红芯体外罩白色密格栅，格栅由极细竖杆与每层横杆织成，正面中缝居中——「织」的概念就从这张立面开始。" },
+  { id:1, name:"屋顶 · 红色露台与楔形块", x:9.8, y:2.8, desc:"屋顶是红色平露台，带内凹盘沿；东侧大半被一块北高南低的楔形块占据，底部收白色线脚，是全馆的制高点。" },
+  { id:2, name:"屋顶四角 · 三角折板", x:-5.6, y:8.6, desc:"屋顶四角各有一块大三角斜面格栅，像折纸又像风筝打着旋张开，杆件比立面更粗，高角明显翘出屋面。" },
+  { id:3, name:"溪流 · 蓝带与卵石", x:-5.6, y:-4.6, desc:"溪流是刻进底板的一道凹槽，亮宝蓝水带沿西侧蜿蜒，槽里散布白、灰、黑三色大卵石，是模型里唯一的动态线条。" },
+  { id:4, name:"西岸 · 两级台地", x:-12.2, y:3.2, desc:"溪流西岸隆起两级长台地，像两道宽踏步顺溪展开，台地上疏植秋黄枯枝树，是村民临水的活动台面。" },
+  { id:5, name:"南排 · 村舍一字排", x:5.1, y:-9.8, desc:"南侧一字排开三栋村舍：两栋长条黑叠板顶，中间一栋带门小屋，白墙素面，与主楼的红形成村与馆的对话。" },
+  { id:6, name:"东列 · 坡顶民居", x:10.0, y:3.6, desc:"东侧三栋坡顶民居，屋脊南北、东西交替，灰黑瓦顶、白墙带框窗，尺度亲切，是美术馆的邻里背景。" },
+  { id:7, name:"庭院 · 白石膏空地", x:7.6, y:-1.6, desc:"主体与村舍之间的白石膏庭院是留白的呼吸口，决赛展示时这里就是观众驻足、从人视角仰望格栅罩的位置。" },
+];
+const S = 0.9; // 建模坐标 → 场景坐标系数（模型×0.03导出后再放大30倍）
+function toScene(nx, ny){ return new THREE.Vector3(nx*S, 0, -ny*S); }
+
+// ============ 场景 ============
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87a8c8);
+scene.fog = new THREE.Fog(0x87a8c8, 60, 140);
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('app').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x8a7a5f, 0.85));
+const sun = new THREE.DirectionalLight(0xfff2d8, 0.95);
+sun.position.set(28, 42, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left=-30; sun.shadow.camera.right=30; sun.shadow.camera.top=30; sun.shadow.camera.bottom=-30;
+scene.add(sun);
+
+// 地面（草地垫）
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(300,300), new THREE.MeshLambertMaterial({ color:0x7d9b62 }));
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.06; ground.receiveShadow = true;
+scene.add(ground);
+
+// ============ 加载模型 ============
+const MODEL_URL = "zmuseum.glb";
+new THREE.GLTFLoader().load(MODEL_URL, gltf => {
+  const m = gltf.scene;
+  m.scale.setScalar(30);
+  m.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(m);
+  document.getElementById('loading').style.display = 'none';
+}, xhr => {
+  if (xhr.total) document.getElementById('loadBar').style.width = Math.round(xhr.loaded/xhr.total*100) + '%';
+}, err => {
+  document.getElementById('loadTip').textContent = '模型加载失败，请检查网络后刷新页面';
+});
+
+// ============ 玩家 ============
+const player = new THREE.Group();
+const body = new THREE.Mesh(new THREE.CylinderGeometry(0.30,0.34,1.35,12), new THREE.MeshLambertMaterial({ color:0xa33b2e }));
+body.position.y = 0.95; body.castShadow = true;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), new THREE.MeshLambertMaterial({ color:0xf2c89b }));
+head.position.y = 1.85; head.castShadow = true;
+const cap = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 8, 0, Math.PI*2, 0, Math.PI/2), new THREE.MeshLambertMaterial({ color:0x2e4a6b }));
+cap.position.y = 1.88;
+player.add(body, head, cap);
+player.position.set(0, 0, 15.5);
+scene.add(player);
+
+// ============ 节点标记（光柱+光环+浮标） ============
+const markers = [];
+NODES.forEach(n => {
+  const p = toScene(n.x, n.y);
+  const g = new THREE.Group(); g.position.copy(p);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,7,16,1,true),
+    new THREE.MeshBasicMaterial({ color:0xffc84d, transparent:true, opacity:0.35, side:THREE.DoubleSide, depthWrite:false }));
+  beam.position.y = 3.5;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.85,1.15,36),
+    new THREE.MeshBasicMaterial({ color:0xffc84d, transparent:true, opacity:0.9, side:THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI/2; ring.position.y = 0.06;
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.30,14,12), new THREE.MeshBasicMaterial({ color:0xffc84d }));
+  dot.position.y = 7.3;
+  g.add(beam, ring, dot);
+  scene.add(g);
+  markers.push({ node:n, group:g, beam, ring, dot, done:false });
+});
+
+// ============ 状态与UI ============
+let doneCount = 0, nearNode = null, startTime = null;
+const listEl = document.getElementById('list');
+function refreshList(){
+  listEl.innerHTML = NODES.map((n,i) => {
+    const mk = markers[i];
+    const cls = mk.done ? 'done' : (nearNode === mk ? 'next' : '');
+    return `<div class="${cls}">${mk.done ? '✓' : '·'} ${n.name}</div>`;
+  }).join('');
+}
+refreshList();
+const checkinBtn = document.getElementById('checkin');
+checkinBtn.addEventListener('click', () => {
+  if (!nearNode || nearNode.done) return;
+  nearNode.done = true; doneCount++;
+  nearNode.beam.material.color.set(0x69c86b); nearNode.ring.material.color.set(0x69c86b); nearNode.dot.material.color.set(0x69c86b);
+  document.getElementById('progress').innerHTML = `${doneCount} / ${NODES.length}<small>已打卡节点</small>`;
+  document.getElementById('cardName').textContent = nearNode.node.name;
+  document.getElementById('cardDesc').textContent = nearNode.node.desc;
+  document.getElementById('card').style.display = 'flex';
+  checkinBtn.style.display = 'none';
+  refreshList();
+  if (doneCount === NODES.length) {
+    const sec = startTime ? Math.round((performance.now()-startTime)/1000) : 0;
+    document.getElementById('finishText').textContent = `你走完了织美术馆的全部 ${NODES.length} 个节点，用时 ${Math.floor(sec/60)} 分 ${sec%60} 秒。红芯、格栅、溪流、台地与村舍——这就是松庄村织美术馆的完整故事。`;
+  }
+});
+document.getElementById('cardBtn').addEventListener('click', () => {
+  document.getElementById('card').style.display = 'none';
+  if (doneCount === NODES.length) document.getElementById('finish').style.display = 'flex';
+});
+document.getElementById('againBtn').addEventListener('click', () => location.reload());
+
+// ============ 操作：摇杆 + 键盘 + 视角拖动 ============
+const joyVec = { x:0, y:0 };
+const joy = document.getElementById('joy'), knob = document.getElementById('joyKnob');
+let joyId = null;
+function joyMove(t){
+  const r = joy.getBoundingClientRect();
+  let dx = t.clientX - (r.left + r.width/2), dy = t.clientY - (r.top + r.height/2);
+  const max = r.width/2 - 8, len = Math.hypot(dx,dy);
+  if (len > max){ dx *= max/len; dy *= max/len; }
+  knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joyVec.x = dx/max; joyVec.y = dy/max;
+}
+joy.addEventListener('touchstart', e => { joyId = e.changedTouches[0].identifier; joyMove(e.changedTouches[0]); e.preventDefault(); }, { passive:false });
+addEventListener('touchmove', e => { for (const t of e.changedTouches) if (t.identifier === joyId) joyMove(t); }, { passive:true });
+addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === joyId){ joyId = null; joyVec.x = joyVec.y = 0; knob.style.transform = 'translate(-50%,-50%)'; } });
+const keys = {};
+addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+// 视角：拖动画面右侧旋转
+let yaw = 0, pitch = 0.42, camDist = 8.5, dragId = null, lastX = 0, lastY = 0;
+renderer.domElement.addEventListener('touchstart', e => {
+  const t = e.changedTouches[0];
+  if (t.clientX > innerWidth*0.4){ dragId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
+}, { passive:true });
+addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) if (t.identifier === dragId){
+    yaw -= (t.clientX - lastX) * 0.005;
+    pitch = Math.min(1.25, Math.max(0.12, pitch + (t.clientY - lastY) * 0.004));
+    lastX = t.clientX; lastY = t.clientY;
+  }
+}, { passive:true });
+addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === dragId) dragId = null; });
+let mouseDown = false;
+renderer.domElement.addEventListener('mousedown', e => { mouseDown = true; lastX = e.clientX; lastY = e.clientY; });
+addEventListener('mousemove', e => { if (mouseDown){ yaw -= (e.clientX-lastX)*0.005; pitch = Math.min(1.25, Math.max(0.12, pitch + (e.clientY-lastY)*0.004)); lastX = e.clientX; lastY = e.clientY; } });
+addEventListener('mouseup', () => mouseDown = false);
+addEventListener('wheel', e => { camDist = Math.min(16, Math.max(4.5, camDist + e.deltaY*0.01)); }, { passive:true });
+
+// ============ 主循环 ============
+const clock = new THREE.Clock();
+const BOUND = 21, BUILD = { minX:-4.4, maxX:7.1, minZ:-7.2, maxZ:1.8 }; // 主楼占地（场景坐标，粗略禁区）
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  // 移动输入
+  let mx = joyVec.x, mz = joyVec.y;
+  if (keys['w'] || keys['arrowup']) mz -= 1;
+  if (keys['s'] || keys['arrowdown']) mz += 1;
+  if (keys['a'] || keys['arrowleft']) mx -= 1;
+  if (keys['d'] || keys['arrowright']) mx += 1;
+  const mag = Math.hypot(mx, mz);
+  if (mag > 0.12){
+    if (!startTime) startTime = performance.now();
+    const nx = mx/Math.max(1,mag), nz = mz/Math.max(1,mag);
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const wx = (nx*cos + nz*sin), wz = (-nx*sin + nz*cos);
+    const speed = 5.2;
+    let px = player.position.x + wx*speed*dt;
+    let pz = player.position.z + wz*speed*dt;
+    px = Math.max(-BOUND, Math.min(BOUND, px));
+    pz = Math.max(-BOUND, Math.min(BOUND, pz));
+    if (!(px > BUILD.minX && px < BUILD.maxX && pz > BUILD.minZ && pz < BUILD.maxZ)){ player.position.x = px; player.position.z = pz; }
+    else { // 贴边滑动：分轴尝试
+      if (!(px > BUILD.minX && px < BUILD.maxX && player.position.z > BUILD.minZ && player.position.z < BUILD.maxZ)) player.position.x = px;
+      if (!(player.position.x > BUILD.minX && player.position.x < BUILD.maxX && pz > BUILD.minZ && pz < BUILD.maxZ)) player.position.z = pz;
+    }
+    player.rotation.y = Math.atan2(wx, wz);
+    player.position.y = Math.abs(Math.sin(t*9)) * 0.05;
+  }
+  // 相机跟随
+  const cx = player.position.x + Math.sin(yaw)*Math.cos(pitch)*camDist;
+  const cz = player.position.z + Math.cos(yaw)*Math.cos(pitch)*camDist;
+  const cy = player.position.y + Math.sin(pitch)*camDist + 0.6;
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(player.position.x, player.position.y + 1.3, player.position.z);
+  // 标记动画 + 邻近检测
+  nearNode = null;
+  markers.forEach(mk => {
+    mk.dot.position.y = 7.3 + Math.sin(t*2 + mk.node.id)*0.25;
+    mk.ring.scale.setScalar(1 + Math.sin(t*2.4 + mk.node.id)*0.07);
+    const d = Math.hypot(player.position.x - mk.group.position.x, player.position.z - mk.group.position.z);
+    if (!mk.done && d < 2.6) nearNode = mk;
+  });
+  checkinBtn.style.display = (nearNode && document.getElementById('card').style.display !== 'flex') ? 'block' : 'none';
+  if (nearNode) checkinBtn.textContent = `📍 打卡 · ${nearNode.node.name.split('·')[1] || nearNode.node.name}`;
+  renderer.render(scene, camera);
+}
+animate();
+window.__dbg = { player, markers, get near(){ return nearNode; } };
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>
