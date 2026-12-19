@@ -16,8 +16,11 @@
   #title span { display:block; font-size:11px; color:#d8b98a; margin-top:2px; }
   #progress { background:rgba(20,14,10,.78); color:#ffd98a; border:1px solid #a33b2e; border-radius:10px; padding:8px 12px; font-size:14px; font-weight:700; text-align:center; min-width:86px; }
   #progress small { display:block; font-size:10px; color:#d8b98a; font-weight:400; }
-  /* 节点清单 */
-  #list { position:fixed; top:86px; left:12px; z-index:10; background:rgba(20,14,10,.66); border-radius:10px; padding:8px 10px; color:#e8dcc4; font-size:12px; line-height:1.9; pointer-events:none; max-width:44vw; }
+  /* 节点清单（默认折叠） */
+  #listToggle { position:fixed; top:86px; left:12px; z-index:12; background:rgba(20,14,10,.78); color:#ffd98a; border:1px solid #a33b2e; border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:700; }
+  #list { position:fixed; top:122px; left:12px; z-index:10; background:rgba(20,14,10,.78); border-radius:10px; padding:8px 10px; color:#e8dcc4; font-size:12px; line-height:1.9; pointer-events:none; max-width:52vw; display:none; }
+  /* 视角切换 */
+  #viewBtn { position:fixed; right:12px; bottom:64px; z-index:12; background:rgba(20,14,10,.78); color:#ffd98a; border:1px solid #a33b2e; border-radius:999px; padding:8px 16px; font-size:13px; font-weight:700; }
   #list .done { color:#8fd18b; text-decoration:line-through; }
   #list .next { color:#ffd98a; font-weight:700; }
   /* 打卡按钮 */
@@ -62,7 +65,9 @@
   <div id="title"><b>织美术馆</b><span>3D 打卡之旅 · 松庄村</span></div>
   <div id="progress">0 / 8<small>已打卡节点</small></div>
 </div>
+<button id="listToggle">📋 节点清单（0/8）</button>
 <div id="list"></div>
+<button id="viewBtn">👁 第一人称</button>
 <div id="hint">跟着金色光柱走，到节点旁点「打卡」</div>
 <button id="checkin">📍 打卡</button>
 <div id="joy"><div id="joyKnob"></div></div>
@@ -170,7 +175,12 @@ NODES.forEach(n => {
 // ============ 状态与UI ============
 let doneCount = 0, nearNode = null, startTime = null;
 const listEl = document.getElementById('list');
+const listToggle = document.getElementById('listToggle');
+listToggle.addEventListener('click', () => {
+  listEl.style.display = listEl.style.display === 'block' ? 'none' : 'block';
+});
 function refreshList(){
+  listToggle.textContent = `📋 节点清单（${doneCount}/${NODES.length}）`;
   listEl.innerHTML = NODES.map((n,i) => {
     const mk = markers[i];
     const cls = mk.done ? 'done' : (nearNode === mk ? 'next' : '');
@@ -200,6 +210,17 @@ document.getElementById('cardBtn').addEventListener('click', () => {
 });
 document.getElementById('againBtn').addEventListener('click', () => location.reload());
 
+// ============ 第一人称切换 ============
+let fp = false;
+const viewBtn = document.getElementById('viewBtn');
+viewBtn.addEventListener('click', () => {
+  fp = !fp;
+  player.visible = !fp;
+  pitch = fp ? 0.05 : 0.42;
+  viewBtn.textContent = fp ? '🧍 第三人称' : '👁 第一人称';
+  document.getElementById('camTip').textContent = fp ? '拖动屏幕转动视角（第一人称）' : '拖动屏幕右侧转动视角';
+});
+
 // ============ 操作：摇杆 + 键盘 + 视角拖动 ============
 const joyVec = { x:0, y:0 };
 const joy = document.getElementById('joy'), knob = document.getElementById('joyKnob');
@@ -222,19 +243,20 @@ addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 let yaw = 0, pitch = 0.42, camDist = 8.5, dragId = null, lastX = 0, lastY = 0;
 renderer.domElement.addEventListener('touchstart', e => {
   const t = e.changedTouches[0];
-  if (t.clientX > innerWidth*0.4){ dragId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
+  if (fp || t.clientX > innerWidth*0.4){ dragId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
 }, { passive:true });
 addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === dragId){
     yaw -= (t.clientX - lastX) * 0.005;
-    pitch = Math.min(1.25, Math.max(0.12, pitch + (t.clientY - lastY) * 0.004));
+    const pMin = fp ? -0.85 : 0.12, pMax = fp ? 0.95 : 1.25;
+    pitch = Math.min(pMax, Math.max(pMin, pitch + (t.clientY - lastY) * 0.004));
     lastX = t.clientX; lastY = t.clientY;
   }
 }, { passive:true });
 addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === dragId) dragId = null; });
 let mouseDown = false;
 renderer.domElement.addEventListener('mousedown', e => { mouseDown = true; lastX = e.clientX; lastY = e.clientY; });
-addEventListener('mousemove', e => { if (mouseDown){ yaw -= (e.clientX-lastX)*0.005; pitch = Math.min(1.25, Math.max(0.12, pitch + (e.clientY-lastY)*0.004)); lastX = e.clientX; lastY = e.clientY; } });
+addEventListener('mousemove', e => { if (mouseDown){ yaw -= (e.clientX-lastX)*0.005; const pMin = fp ? -0.85 : 0.12, pMax = fp ? 0.95 : 1.25; pitch = Math.min(pMax, Math.max(pMin, pitch + (e.clientY-lastY)*0.004)); lastX = e.clientX; lastY = e.clientY; } });
 addEventListener('mouseup', () => mouseDown = false);
 addEventListener('wheel', e => { camDist = Math.min(16, Math.max(4.5, camDist + e.deltaY*0.01)); }, { passive:true });
 
@@ -269,12 +291,18 @@ function animate(){
     player.rotation.y = Math.atan2(wx, wz);
     player.position.y = Math.abs(Math.sin(t*9)) * 0.05;
   }
-  // 相机跟随
-  const cx = player.position.x + Math.sin(yaw)*Math.cos(pitch)*camDist;
-  const cz = player.position.z + Math.cos(yaw)*Math.cos(pitch)*camDist;
-  const cy = player.position.y + Math.sin(pitch)*camDist + 0.6;
-  camera.position.set(cx, cy, cz);
-  camera.lookAt(player.position.x, player.position.y + 1.3, player.position.z);
+  // 相机：第一人称在头部看出去，第三人称跟随
+  if (fp) {
+    camera.position.set(player.position.x, player.position.y + 1.72, player.position.z);
+    const lx = -Math.sin(yaw)*Math.cos(pitch), lz = -Math.cos(yaw)*Math.cos(pitch), ly = -Math.sin(pitch);
+    camera.lookAt(camera.position.x + lx, camera.position.y + ly, camera.position.z + lz);
+  } else {
+    const cx = player.position.x + Math.sin(yaw)*Math.cos(pitch)*camDist;
+    const cz = player.position.z + Math.cos(yaw)*Math.cos(pitch)*camDist;
+    const cy = player.position.y + Math.sin(pitch)*camDist + 0.6;
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(player.position.x, player.position.y + 1.3, player.position.z);
+  }
   // 标记动画 + 邻近检测
   nearNode = null;
   markers.forEach(mk => {
